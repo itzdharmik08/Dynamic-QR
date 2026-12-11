@@ -11,6 +11,7 @@ import {
   Copy,
   Check,
   AlertTriangle,
+  IndianRupee,
 } from 'lucide-react';
 import { qrService } from '../lib/qrService';
 import type { DynamicQR, QRStats } from '../types/database';
@@ -264,6 +265,13 @@ GRANT EXECUTE ON FUNCTION public.increment_scan_count(TEXT) TO anon, authenticat
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
+          <Link
+            to="/upi"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-emerald-600/20 transition-all hover:-translate-y-0.5"
+          >
+            <IndianRupee className="w-4 h-4" />
+            <span>UPI Payment QR</span>
+          </Link>
           <Link
             to="/qr/create"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-brand-600/20 transition-all hover:-translate-y-0.5"

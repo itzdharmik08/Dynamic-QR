@@ -24,6 +24,7 @@ import { DEFAULT_LOGO_SETTINGS, type QRLogoSettings } from '../lib/qrLogo';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatDate, isValidUrl, normalizeUrl, getPermanentUrl } from '../lib/utils';
+import { getSafeExternalHref } from '../lib/security';
 import { useToast } from '../context/ToastContext';
 
 export const QRDetailsPage: React.FC = () => {
@@ -334,9 +335,9 @@ export const QRDetailsPage: React.FC = () => {
                     Destination URL <span className="text-rose-500">*</span>
                   </label>
                   <a
-                    href={destinationUrl}
+                    href={getSafeExternalHref(normalizeUrl(destinationUrl))}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="text-xs text-brand-600 hover:text-brand-700 flex items-center gap-1 font-mono font-medium"
                   >
                     Test link <ExternalLink className="w-3 h-3" />

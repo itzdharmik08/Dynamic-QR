@@ -1,11 +1,12 @@
 import QRCode from 'qrcode';
+import { escapeXmlAttr, isSafeImageDataUrl, sanitizeHexColor } from './security';
 
 export type LogoShape = 'circle' | 'square';
 
 export interface QRLogoSettings {
   enabled: boolean;
   type: 'preset' | 'custom';
-  presetId?: 'link' | 'globe' | 'sparkles' | 'shopping' | 'qr';
+  presetId?: 'link' | 'globe' | 'sparkles' | 'shopping' | 'qr' | 'upi';
   customImage?: string; // base64 or image url
   bgColor: string;
   shape: LogoShape;
@@ -16,7 +17,7 @@ export interface QRLogoSettings {
 
 // Preset definition
 export interface LogoPreset {
-  id: 'link' | 'globe' | 'sparkles' | 'shopping' | 'qr';
+  id: 'link' | 'globe' | 'sparkles' | 'shopping' | 'qr' | 'upi';
   label: string;
   defaultBg: string;
   svgIcon: string; // SVG path or inner content
@@ -73,7 +74,31 @@ export const LOGO_PRESETS: LogoPreset[] = [
       <rect x="7" y="7" width="10" height="10" rx="1"/>
     </svg>`,
   },
+  {
+    id: 'upi',
+    label: 'UPI / Rupee',
+    defaultBg: '#059669', // Emerald green
+    svgIcon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3h12"/>
+      <path d="M6 8h12"/>
+      <path d="M6 13l8.5 8"/>
+      <path d="M6 13h3"/>
+      <path d="M9 13c6.667 0 6.667-10 0-10"/>
+    </svg>`,
+  },
 ];
+
+// Default settings for UPI Payment QRs: Emerald circle with crisp white Rupee emblem
+export const DEFAULT_UPI_LOGO_SETTINGS: QRLogoSettings = {
+  enabled: true,
+  type: 'preset',
+  presetId: 'upi',
+  bgColor: '#059669',
+  shape: 'circle',
+  sizePercent: 20,
+  borderWidth: 3,
+  borderColor: '#ffffff',
+};
 
 // Default settings matches the exact user screenshot: Green circle with white link icon
 export const DEFAULT_LOGO_SETTINGS: QRLogoSettings = {
@@ -124,7 +149,7 @@ export function getLogoSource(settings: QRLogoSettings): string | null {
   if (!settings.enabled) return null;
 
   if (settings.type === 'custom' && settings.customImage) {
-    return settings.customImage;
+    return isSafeImageDataUrl(settings.customImage) ? settings.customImage : null;
   }
 
   const preset = LOGO_PRESETS.find((p) => p.id === (settings.presetId || 'link')) || LOGO_PRESETS[0];
@@ -332,8 +357,9 @@ export function injectLogoIntoSVG(
   const badgeSize = totalWidth * (percent / 100);
   const halfBadge = badgeSize / 2;
   const borderWidth = totalWidth * 0.015;
-  const borderColor = settings.borderColor || '#ffffff';
-  const bgColor = settings.bgColor || '#059669';
+  const borderColor = sanitizeHexColor(settings.borderColor, '#ffffff');
+  const bgColor = sanitizeHexColor(settings.bgColor, '#059669');
+  const safeHref = escapeXmlAttr(src);
 
   const iconPadding = settings.type === 'preset' ? badgeSize * 0.20 : badgeSize * 0.12;
   const iconSize = badgeSize - iconPadding * 2;
@@ -349,7 +375,7 @@ export function injectLogoIntoSVG(
     <!-- Badge Background -->
     <circle cx="${center}" cy="${center}" r="${halfBadge}" fill="${bgColor}" />
     <!-- Center Image / Icon -->
-    <image href="${src}" x="${iconPos}" y="${iconPos}" width="${iconSize}" height="${iconSize}" preserveAspectRatio="xMidYMid meet" />
+    <image href="${safeHref}" x="${iconPos}" y="${iconPos}" width="${iconSize}" height="${iconSize}" preserveAspectRatio="xMidYMid meet" />
   </g>
     `;
   } else {
@@ -361,7 +387,7 @@ export function injectLogoIntoSVG(
     <!-- Badge Background -->
     <rect x="${center - halfBadge}" y="${center - halfBadge}" width="${badgeSize}" height="${badgeSize}" rx="${rx}" fill="${bgColor}" />
     <!-- Center Image / Icon -->
-    <image href="${src}" x="${iconPos}" y="${iconPos}" width="${iconSize}" height="${iconSize}" preserveAspectRatio="xMidYMid meet" />
+    <image href="${safeHref}" x="${iconPos}" y="${iconPos}" width="${iconSize}" height="${iconSize}" preserveAspectRatio="xMidYMid meet" />
   </g>
     `;
   }

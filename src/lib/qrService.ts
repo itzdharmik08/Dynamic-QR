@@ -2,6 +2,12 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import type { DynamicQR, CreateQRInput, UpdateQRInput, QRStats } from '../types/database';
 import { generateShortCode, normalizeUrl } from './utils';
 import { DEFAULT_LOGO_SETTINGS } from './qrLogo';
+import {
+  isSafeHttpUrl,
+  isValidRecordId,
+  isValidShortCode,
+  stripUnsafeControlChars,
+} from './security';
 
 export let isTableMissingInSupabase = false;
 
@@ -123,6 +129,10 @@ export const qrService = {
    * Get single QR by internal UUID
    */
   async getQRById(id: string): Promise<DynamicQR | null> {
+    if (!isValidRecordId(id)) {
+      return null;
+    }
+
     if (isSupabaseConfigured && supabase && !isTableMissingInSupabase) {
       try {
         const { data, error } = await supabase
@@ -158,14 +168,18 @@ export const qrService = {
    * Get single QR by public shortcode (used by /q/:code and scanner)
    */
   async getQRByCode(code: string): Promise<DynamicQR | null> {
+    if (!isValidShortCode(code)) {
+      return null;
+    }
     const cleanCode = code.trim().toUpperCase();
+    const escapedForLike = cleanCode.replace(/[_%\\]/g, '\\$&');
 
     if (isSupabaseConfigured && supabase && !isTableMissingInSupabase) {
       try {
         const { data, error } = await supabase
           .from('dynamic_qrs')
           .select('*')
-          .ilike('qr_code', cleanCode)
+          .ilike('qr_code', escapedForLike)
           .maybeSingle();
 
         if (error) {
@@ -199,13 +213,22 @@ export const qrService = {
       ? input.qr_code.trim().toUpperCase()
       : generateShortCode();
 
+    if (!isValidShortCode(code)) {
+      throw new Error('QR identifier code must be 3-24 alphanumeric characters, hyphens, or underscores.');
+    }
+
     const normalizedDest = normalizeUrl(input.destination_url);
+    if (!isSafeHttpUrl(normalizedDest)) {
+      throw new Error('Destination URL must be a valid HTTP or HTTPS link without embedded credentials.');
+    }
+
+    const cleanTitle = stripUnsafeControlChars(input.title || '').trim().slice(0, 120);
 
     if (isSupabaseConfigured && supabase && !isTableMissingInSupabase) {
       try {
         const payload: Record<string, unknown> = {
           qr_code: code,
-          title: input.title?.trim() || `QR-${code}`,
+          title: cleanTitle || `QR-${code}`,
           destination_url: normalizedDest,
           status: input.status || 'active',
           scan_count: 0,
@@ -269,7 +292,7 @@ export const qrService = {
       id: window.crypto.randomUUID ? window.crypto.randomUUID() : `local-${Date.now()}`,
       user_id: userId || 'demo-user',
       qr_code: code,
-      title: input.title?.trim() || `QR-${code}`,
+      title: cleanTitle || `QR-${code}`,
       destination_url: normalizedDest,
       status: input.status || 'active',
       scan_count: 0,
@@ -287,12 +310,24 @@ export const qrService = {
    * Update destination, title, status, or logo settings of an existing QR
    */
   async updateQR(id: string, input: UpdateQRInput): Promise<DynamicQR> {
+    if (!isValidRecordId(id)) {
+      throw new Error('Invalid QR record identifier.');
+    }
+
     const updates: Partial<DynamicQR> = {
       updated_at: new Date().toISOString(),
     };
 
-    if (input.title !== undefined) updates.title = input.title.trim();
-    if (input.destination_url !== undefined) updates.destination_url = normalizeUrl(input.destination_url);
+    if (input.title !== undefined) {
+      updates.title = stripUnsafeControlChars(input.title).trim().slice(0, 120);
+    }
+    if (input.destination_url !== undefined) {
+      const normalized = normalizeUrl(input.destination_url);
+      if (!isSafeHttpUrl(normalized)) {
+        throw new Error('Destination URL must be a valid HTTP or HTTPS link without embedded credentials.');
+      }
+      updates.destination_url = normalized;
+    }
     if (input.status !== undefined) updates.status = input.status;
     if (input.logo_settings !== undefined) updates.logo_settings = input.logo_settings;
 
@@ -356,6 +391,10 @@ export const qrService = {
    * Delete a QR record
    */
   async deleteQR(id: string): Promise<void> {
+    if (!isValidRecordId(id)) {
+      throw new Error('Invalid QR record identifier.');
+    }
+
     if (isSupabaseConfigured && supabase && !isTableMissingInSupabase) {
       try {
         const { error } = await supabase
@@ -390,7 +429,11 @@ export const qrService = {
    * Atomically increment the scan count when a QR is scanned
    */
   async incrementScanCount(code: string): Promise<void> {
+    if (!isValidShortCode(code)) {
+      return;
+    }
     const cleanCode = code.trim().toUpperCase();
+    const escapedForLike = cleanCode.replace(/[_%\\]/g, '\\$&');
 
     if (isSupabaseConfigured && supabase && !isTableMissingInSupabase) {
       try {
@@ -402,7 +445,7 @@ export const qrService = {
           await supabase
             .from('dynamic_qrs')
             .update({ updated_at: new Date().toISOString() })
-            .ilike('qr_code', cleanCode);
+            .ilike('qr_code', escapedForLike);
         }
         return;
       } catch {

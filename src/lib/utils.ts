@@ -1,3 +1,5 @@
+import { isSafeHttpUrl } from './security';
+
 /**
  * Generates a clean, unambiguous uppercase alphanumeric shortcode (e.g., "7K9M2P").
  * Excludes easily confused characters (0, O, 1, I, L).
@@ -17,13 +19,7 @@ export function generateShortCode(length = 6): string {
  * Validates whether a string is a valid web URL (http or https).
  */
 export function isValidUrl(url: string): boolean {
-  if (!url || typeof url !== 'string') return false;
-  try {
-    const parsed = new URL(url.trim());
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
+  return isSafeHttpUrl(url);
 }
 
 /**

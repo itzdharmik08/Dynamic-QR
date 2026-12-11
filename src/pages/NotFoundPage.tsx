@@ -8,13 +8,19 @@ import {
   ScanLine,
   LogIn,
   AlertCircle,
+  ShieldAlert,
+  IndianRupee,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { isSuspiciousProbePath, sanitizeDisplayPath } from '../lib/security';
 
 export const NotFoundPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+
+  const safePath = sanitizeDisplayPath(location.pathname);
+  const suspiciousProbe = isSuspiciousProbePath(location.pathname);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between selection:bg-brand-500 selection:text-white relative overflow-hidden">
@@ -63,9 +69,23 @@ export const NotFoundPage: React.FC = () => {
         <div className="w-full max-w-xl mx-auto flex flex-col items-center text-center space-y-6 animate-in fade-in zoom-in-95 duration-300">
           
           {/* Status Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold shadow-xs">
-            <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
-            <span>Error 404 • Page Not Found</span>
+          <div
+            className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold shadow-xs border ${
+              suspiciousProbe
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-rose-50 border-rose-200 text-rose-700'
+            }`}
+          >
+            {suspiciousProbe ? (
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+            ) : (
+              <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+            )}
+            <span>
+              {suspiciousProbe
+                ? '404 • Restricted or Non-Existent Route'
+                : 'Error 404 • Page Not Found'}
+            </span>
           </div>
 
           {/* Large Clean 404 Heading */}
@@ -87,9 +107,9 @@ export const NotFoundPage: React.FC = () => {
 
           {/* Requested Path Callout */}
           {location.pathname && (
-            <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-mono text-slate-600 shadow-inner">
-              <span className="text-slate-400">Path:</span>
-              <span className="text-brand-600 font-semibold">{location.pathname}</span>
+            <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-mono text-slate-600 shadow-inner max-w-full overflow-hidden">
+              <span className="text-slate-400 shrink-0">Path:</span>
+              <span className="text-brand-600 font-semibold truncate">{safePath}</span>
             </div>
           )}
 
@@ -128,13 +148,20 @@ export const NotFoundPage: React.FC = () => {
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
               Popular Pages
             </p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <Link
                 to="/"
                 className="p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs text-slate-700 hover:text-slate-900 transition-all flex flex-col items-center gap-1.5 text-center group shadow-xs"
               >
                 <Home className="w-4 h-4 text-brand-600 group-hover:scale-110 transition-transform" />
                 <span className="text-[11px] font-medium">Home</span>
+              </Link>
+              <Link
+                to="/upi"
+                className="p-3 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 text-xs text-slate-700 hover:text-emerald-800 transition-all flex flex-col items-center gap-1.5 text-center group shadow-xs"
+              >
+                <IndianRupee className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition-transform" />
+                <span className="text-[11px] font-medium">UPI Pay QR</span>
               </Link>
               <Link
                 to="/dashboard"
@@ -147,7 +174,7 @@ export const NotFoundPage: React.FC = () => {
                 to="/scanner"
                 className="p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs text-slate-700 hover:text-slate-900 transition-all flex flex-col items-center gap-1.5 text-center group shadow-xs"
               >
-                <ScanLine className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition-transform" />
+                <ScanLine className="w-4 h-4 text-sky-600 group-hover:scale-110 transition-transform" />
                 <span className="text-[11px] font-medium">Scanner</span>
               </Link>
             </div>

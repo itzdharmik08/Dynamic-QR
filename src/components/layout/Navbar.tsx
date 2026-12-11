@@ -9,6 +9,7 @@ import {
   Database,
   Menu,
   X,
+  IndianRupee,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isSupabaseConfigured } from '../../lib/supabase';
@@ -85,6 +86,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen }
           >
             <ScanLine className="w-4 h-4 text-brand-600" />
             Scanner
+          </Link>
+          <Link
+            to="/upi"
+            className="px-3 py-1.5 rounded-lg hover:text-emerald-800 hover:bg-emerald-50 text-emerald-700 font-semibold transition-colors flex items-center gap-1.5"
+          >
+            <IndianRupee className="w-4 h-4 text-emerald-600" />
+            UPI Pay QR
           </Link>
           <Link
             to="/qr/create"

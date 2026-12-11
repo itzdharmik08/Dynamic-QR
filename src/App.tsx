@@ -10,6 +10,7 @@ import { CreateQRPage } from './pages/CreateQRPage';
 import { QRDetailsPage } from './pages/QRDetailsPage';
 import { ScannerPage } from './pages/ScannerPage';
 import { RedirectPage } from './pages/RedirectPage';
+import { UPIPaymentQRPage } from './pages/UPIPaymentQRPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export const App: React.FC = () => {
@@ -27,6 +28,11 @@ export const App: React.FC = () => {
             {/* Landing Page */}
             <Route path="/" element={<LandingPage />} />
 
+            {/* Public Tool Routes wrapped in AppLayout (Accessible with or without login) */}
+            <Route element={<AppLayout requireAuth={false} />}>
+              <Route path="/upi" element={<UPIPaymentQRPage />} />
+            </Route>
+
             {/* Protected App Routes wrapped in AppLayout (Requires Login) */}
             <Route element={<AppLayout requireAuth={true} />}>
               <Route path="/dashboard" element={<DashboardPage />} />
@@ -35,7 +41,8 @@ export const App: React.FC = () => {
               <Route path="/scanner" element={<ScannerPage />} />
             </Route>
 
-            {/* 404 Page for Any Route Error */}
+            {/* 404 Page for Explicit /404 and Any Unknown Route */}
+            <Route path="/404" element={<NotFoundPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </ToastProvider>

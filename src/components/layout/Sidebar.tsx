@@ -6,6 +6,7 @@ import {
   ScanLine,
   LogOut,
   Layers,
+  IndianRupee,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isSupabaseConfigured } from '../../lib/supabase';
@@ -27,6 +28,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const navLinks = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/qr/create', label: 'Create QR', icon: PlusCircle },
+    { to: '/upi', label: 'UPI Payment QR', icon: IndianRupee },
     { to: '/scanner', label: 'Scanner & Tester', icon: ScanLine },
   ];
 

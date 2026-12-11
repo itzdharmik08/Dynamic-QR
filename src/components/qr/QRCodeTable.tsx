@@ -17,6 +17,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { QuickEditModal } from './QuickEditModal';
 import { QRCodeDownloadModal } from './QRCodeDownloadModal';
 import { formatDate, truncate } from '../../lib/utils';
+import { getSafeExternalHref } from '../../lib/security';
 import { useToast } from '../../context/ToastContext';
 
 interface QRCodeTableProps {
@@ -281,18 +282,18 @@ export const QRCodeTable: React.FC<QRCodeTableProps> = ({
                     <td className="px-5 py-4 max-w-xs">
                       <div className="flex items-center gap-2">
                         <a
-                          href={qr.destination_url}
+                          href={getSafeExternalHref(qr.destination_url)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           title={qr.destination_url}
                           className="text-xs font-mono text-slate-600 hover:text-brand-600 truncate inline-block max-w-[200px]"
                         >
                           {truncate(qr.destination_url, 30)}
                         </a>
                         <a
-                          href={qr.destination_url}
+                          href={getSafeExternalHref(qr.destination_url)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="text-slate-400 hover:text-slate-600"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />

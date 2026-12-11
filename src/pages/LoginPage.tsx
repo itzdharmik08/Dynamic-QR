@@ -3,6 +3,12 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { QrCode, Mail, Lock, LogIn, UserPlus, Sparkles, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import {
+  getAuthCooldownSeconds,
+  isSafeInternalPath,
+  recordAuthFailure,
+  resetAuthFailures,
+} from '../lib/security';
 
 export const LoginPage: React.FC = () => {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -16,7 +22,8 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/dashboard';
+  const rawFrom = (location.state as { from?: { pathname: string } })?.from?.pathname;
+  const from = isSafeInternalPath(rawFrom) ? rawFrom! : '/dashboard';
 
   // If user is already authenticated, redirect them to intended page or dashboard
   useEffect(() => {
@@ -28,29 +35,60 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    const cooldown = getAuthCooldownSeconds();
+    if (cooldown > 0) {
+      const msg = `Too many failed attempts. Please wait ${cooldown}s before trying again.`;
+      setError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+
+    const trimmedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (isSignUp && (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password))) {
+      setError('Password must be at least 8 characters and include both letters and numbers.');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
       if (isSignUp) {
-        const { error } = await signUp(email, password);
+        const { error } = await signUp(trimmedEmail, password);
         if (error) {
-          setError(error.message);
-          showToast(error.message, 'error');
+          const lockSec = recordAuthFailure();
+          const msg = lockSec > 0
+            ? `${error.message} (Locked for ${lockSec}s due to repeated failures.)`
+            : error.message;
+          setError(msg);
+          showToast(msg, 'error');
         } else {
+          resetAuthFailures();
           showToast('Account created successfully!', 'success');
           navigate(from, { replace: true });
         }
       } else {
-        const { error } = await signIn(email, password);
+        const { error } = await signIn(trimmedEmail, password);
         if (error) {
-          setError(error.message);
-          showToast(error.message, 'error');
+          const lockSec = recordAuthFailure();
+          const msg = lockSec > 0
+            ? `${error.message} (Too many attempts — wait ${lockSec}s.)`
+            : error.message;
+          setError(msg);
+          showToast(msg, 'error');
         } else {
+          resetAuthFailures();
           showToast('Welcome back!', 'success');
           navigate(from, { replace: true });
         }
       }
     } catch (err: unknown) {
+      recordAuthFailure();
       const msg = err instanceof Error ? err.message : 'Authentication failed';
       setError(msg);
       showToast(msg, 'error');
@@ -141,6 +179,7 @@ export const LoginPage: React.FC = () => {
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
@@ -158,7 +197,8 @@ export const LoginPage: React.FC = () => {
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={isSignUp ? 8 : 6}
+                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -166,7 +206,7 @@ export const LoginPage: React.FC = () => {
                 />
               </div>
               {isSignUp && (
-                <p className="text-[11px] text-slate-500 mt-1">Must be at least 6 characters</p>
+                <p className="text-[11px] text-slate-500 mt-1">Must be at least 8 characters with letters and numbers</p>
               )}
             </div>
 

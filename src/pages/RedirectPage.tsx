@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { qrService } from '../lib/qrService';
+import { getSafeExternalHref, isSafeHttpUrl, isValidShortCode } from '../lib/security';
 import type { DynamicQR } from '../types/database';
 import {
   ExternalLink,
@@ -23,6 +24,7 @@ export const RedirectPage: React.FC = () => {
   const [qr, setQr] = useState<DynamicQR | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [isInactive, setIsInactive] = useState(false);
+  const [isUnsafeTarget, setIsUnsafeTarget] = useState(false);
 
   // Redirection countdown state
   const [countdown, setCountdown] = useState(3);
@@ -32,7 +34,7 @@ export const RedirectPage: React.FC = () => {
   const hasIncrementedRef = useRef(false);
 
   useEffect(() => {
-    if (!code) {
+    if (!code || !isValidShortCode(code)) {
       setNotFound(true);
       setLoading(false);
       return;
@@ -53,6 +55,12 @@ export const RedirectPage: React.FC = () => {
         }
 
         setQr(record);
+
+        if (!isSafeHttpUrl(record.destination_url)) {
+          setIsUnsafeTarget(true);
+          setLoading(false);
+          return;
+        }
 
         if (record.status !== 'active') {
           setIsInactive(true);
@@ -88,7 +96,8 @@ export const RedirectPage: React.FC = () => {
 
   // Countdown timer for automatic navigation
   useEffect(() => {
-    if (loading || notFound || isInactive || !qr || isPaused) return;
+    if (loading || notFound || isInactive || isUnsafeTarget || !qr || isPaused) return;
+    if (!isSafeHttpUrl(qr.destination_url)) return;
 
     if (countdown <= 0) {
       window.location.assign(qr.destination_url);
@@ -99,7 +108,9 @@ export const RedirectPage: React.FC = () => {
       setCountdown((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          window.location.assign(qr.destination_url);
+          if (isSafeHttpUrl(qr.destination_url)) {
+            window.location.assign(qr.destination_url);
+          }
           return 0;
         }
         return prev - 1;
@@ -107,7 +118,7 @@ export const RedirectPage: React.FC = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [loading, notFound, isInactive, qr, isPaused, countdown]);
+  }, [loading, notFound, isInactive, isUnsafeTarget, qr, isPaused, countdown]);
 
   const handleCopyLink = () => {
     if (!qr) return;
@@ -163,6 +174,34 @@ export const RedirectPage: React.FC = () => {
           <h1 className="text-2xl font-bold text-slate-900 mt-4 font-heading">QR Code Not Found</h1>
           <p className="text-sm text-slate-600 mt-2 leading-relaxed">
             The dynamic QR code <span className="font-mono text-brand-600 font-semibold">{code}</span> does not exist or has been removed.
+          </p>
+          <div className="mt-8">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-medium transition-all border border-slate-200"
+            >
+              Go to Dynamic QR Homepage
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Case 1b: Blocked unsafe destination URL
+  if (isUnsafeTarget) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full p-8 rounded-3xl bg-white border border-rose-200 shadow-xl animate-in zoom-in-95">
+          <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 mx-auto mb-5">
+            <AlertTriangle className="w-8 h-8" />
+          </div>
+          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wider">
+            Security Block
+          </span>
+          <h1 className="text-2xl font-bold text-slate-900 mt-4 font-heading">Unsafe Redirect Blocked</h1>
+          <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+            This QR code points to an invalid or unsafe protocol and was blocked to protect your device.
           </p>
           <div className="mt-8">
             <Link
@@ -264,7 +303,7 @@ export const RedirectPage: React.FC = () => {
               </span>
             </div>
             <a
-              href={qr?.destination_url}
+              href={getSafeExternalHref(qr?.destination_url)}
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm font-mono text-brand-600 hover:text-brand-700 underline font-medium break-all transition-colors flex items-center gap-1.5"
@@ -339,7 +378,8 @@ export const RedirectPage: React.FC = () => {
 
           {/* Action Button: Proceed Now */}
           <a
-            href={qr?.destination_url}
+            href={getSafeExternalHref(qr?.destination_url)}
+            rel="noopener noreferrer"
             className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm shadow-sm shadow-brand-600/20 transition-all cursor-pointer mt-1"
           >
             <span>Proceed to Destination Now</span>

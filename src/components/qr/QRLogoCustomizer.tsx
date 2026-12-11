@@ -12,12 +12,14 @@ import {
   ShoppingBag,
   Scan,
   Sliders,
+  IndianRupee,
 } from 'lucide-react';
 import {
   type QRLogoSettings,
   LOGO_PRESETS,
   type LogoShape,
 } from '../../lib/qrLogo';
+import { isSafeImageDataUrl } from '../../lib/security';
 
 interface QRLogoCustomizerProps {
   settings: QRLogoSettings;
@@ -55,7 +57,7 @@ export const QRLogoCustomizer: React.FC<QRLogoCustomizerProps> = ({
     });
   };
 
-  const handlePresetSelect = (presetId: 'link' | 'globe' | 'sparkles' | 'shopping' | 'qr') => {
+  const handlePresetSelect = (presetId: 'link' | 'globe' | 'sparkles' | 'shopping' | 'qr' | 'upi') => {
     const preset = LOGO_PRESETS.find((p) => p.id === presetId);
     onChange({
       ...settings,
@@ -84,6 +86,13 @@ export const QRLogoCustomizer: React.FC<QRLogoCustomizerProps> = ({
     const reader = new FileReader();
     reader.onload = (event) => {
       const dataUrl = event.target?.result as string;
+      if (!isSafeImageDataUrl(dataUrl)) {
+        alert('Uploaded image contains unsupported or unsafe markup. Please upload a clean PNG, JPG, WebP, or safe SVG.');
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
+        return;
+      }
       onChange({
         ...settings,
         enabled: true,
@@ -247,6 +256,22 @@ export const QRLogoCustomizer: React.FC<QRLogoCustomizerProps> = ({
                   <Scan className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-semibold text-slate-800 truncate">Scan Me</span>
+              </button>
+
+              {/* Preset 6: UPI / Rupee */}
+              <button
+                type="button"
+                onClick={() => handlePresetSelect('upi')}
+                className={`p-2 rounded-xl border flex items-center gap-2 transition-all text-left ${
+                  settings.type === 'preset' && settings.presetId === 'upi'
+                    ? 'bg-white border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs'
+                    : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
+                }`}
+              >
+                <div className="w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                  <IndianRupee className="w-3.5 h-3.5" />
+                </div>
+                <span className="text-xs font-semibold text-slate-800 truncate">UPI / ₹</span>
               </button>
             </div>
           </div>
